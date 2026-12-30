@@ -47,7 +47,9 @@ interface AuthContextValue {
 
 const AuthContext = createContext<AuthContextValue | null>(null);
 
-async function ensureUserProfile(firebaseUser: User): Promise<UserProfile | null> {
+const inFlightProfiles = new Map<string, Promise<UserProfile | null>>();
+
+async function loadOrCreateProfile(firebaseUser: User): Promise<UserProfile | null> {
   const path = `users/${firebaseUser.uid}`;
   const ref = doc(db, 'users', firebaseUser.uid);
 
@@ -96,6 +98,24 @@ async function ensureUserProfile(firebaseUser: User): Promise<UserProfile | null
   try {
     await setDoc(ref, payload);
   } catch (error) {
+    // If another tab/listener just created the profile moments earlier, read it back cleanly
+    try {
+      const retrySnap = await getDoc(ref);
+      if (retrySnap.exists()) {
+        const data = retrySnap.data() as UserProfile;
+        return {
+          uid: data.uid,
+          displayName: data.displayName,
+          email: data.email,
+          photoURL: data.photoURL || '',
+          puzzleSolved: Number(data.puzzleSolved ?? 0),
+          puzzleStreak: Number(data.puzzleStreak ?? 0),
+          bestRhythmScore: Number(data.bestRhythmScore ?? 0),
+        };
+      }
+    } catch {
+      // fall through to structured error handler below
+    }
     handleFirestoreError(error, OperationType.CREATE, path);
   }
 
@@ -108,6 +128,16 @@ async function ensureUserProfile(firebaseUser: User): Promise<UserProfile | null
     puzzleStreak: 0,
     bestRhythmScore: 0,
   };
+}
+
+function ensureUserProfile(firebaseUser: User): Promise<UserProfile | null> {
+  const existing = inFlightProfiles.get(firebaseUser.uid);
+  if (existing) return existing;
+  const promise = loadOrCreateProfile(firebaseUser).finally(() => {
+    inFlightProfiles.delete(firebaseUser.uid);
+  });
+  inFlightProfiles.set(firebaseUser.uid, promise);
+  return promise;
 }
 
 export function AuthProvider({ children }: { children: ReactNode }) {
@@ -144,21 +174,43 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     try {
       const cred = await signInWithPopup(auth, googleProvider);
       if (cred.user) {
-        const loaded = await ensureUserProfile(cred.user);
-        setProfile(loaded);
+        try {
+          const loaded = await ensureUserProfile(cred.user);
+          setProfile(loaded);
+        } catch (profileErr) {
+          console.error('Signed in, but failed to load/create profile:', profileErr);
+          setAuthError('Signed in with Google, but could not load your profile yet. Please refresh the page.');
+          return false;
+        }
       }
       return true;
     } catch (error: unknown) {
+      console.error('Google Sign-In error:', error);
       const code =
         typeof error === 'object' && error && 'code' in error
           ? String((error as { code: unknown }).code)
           : '';
-      if (code === 'auth/popup-closed-by-user') {
+      if (code === 'auth/popup-closed-by-user' || code === 'auth/cancelled-popup-request') {
         setAuthError(null);
       } else if (code === 'auth/popup-blocked') {
         setAuthError('Sign-in popup was blocked by your browser. Please allow popups and try again.');
+      } else if (code === 'auth/unauthorized-domain') {
+        const host = typeof window !== 'undefined' ? window.location.hostname : 'this domain';
+        setAuthError(
+          `Domain "${host}" is not authorized in Firebase Auth yet. Add it under Firebase Console → Authentication → Settings → Authorized domains.`,
+        );
+      } else if (code === 'auth/operation-not-allowed') {
+        setAuthError(
+          'Google sign-in is disabled in Firebase Console. Enable Google under Authentication → Sign-in method.',
+        );
+      } else if (code === 'auth/network-request-failed') {
+        setAuthError('Network error while connecting to Google. Please check your connection and try again.');
       } else {
-        setAuthError('Sign-in did not complete. Please try again.');
+        setAuthError(
+          code
+            ? `Sign-in failed (${code}). Please try again.`
+            : 'Sign-in did not complete. Please try again.',
+        );
       }
       return false;
     } finally {
