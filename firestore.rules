@@ -1,0 +1,406 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global Safety Net (Default Deny)
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // -------------------------------------------------------------------------
+    // Global Hardened Helpers
+    // -------------------------------------------------------------------------
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(userId) {
+      return isVerifiedUser() && request.auth.uid == userId;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidTrigger(val) {
+      return val is string && val in [
+        'Reels / TikTok',
+        'In the Shower',
+        'Retail Store',
+        'Random Memory',
+        'Shower',
+        'Short Video',
+        'Cafe',
+        'Commute',
+        'Before Bed',
+        'Playlist',
+        'Other'
+      ];
+    }
+
+    function isValidCure(val) {
+      return val is string && val.size() <= 40 && val in [
+        '',
+        'Played full song',
+        'Chewed gum',
+        'Word puzzle',
+        'Rhythm tap',
+        'Faded naturally'
+      ];
+    }
+
+    // -------------------------------------------------------------------------
+    // Validation Blueprints
+    // -------------------------------------------------------------------------
+    function isValidUserProfile(data, expectedUid) {
+      return data.uid is string
+        && isValidId(data.uid)
+        && data.uid == expectedUid
+        && data.uid == request.auth.uid
+        && data.displayName is string
+        && data.displayName.size() >= 1
+        && data.displayName.size() <= 80
+        && data.email is string
+        && data.email.size() >= 3
+        && data.email.size() <= 160
+        && data.photoURL is string
+        && data.photoURL.size() <= 500
+        && data.puzzleSolved is int
+        && data.puzzleSolved >= 0
+        && data.puzzleSolved <= 100000
+        && data.puzzleStreak is int
+        && data.puzzleStreak >= 0
+        && data.puzzleStreak <= 10000
+        && data.bestRhythmScore is int
+        && data.bestRhythmScore >= 0
+        && data.bestRhythmScore <= 100000
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidStuckSong(data, expectedOwnerId) {
+      return data.ownerId is string
+        && isValidId(data.ownerId)
+        && data.ownerId == expectedOwnerId
+        && data.ownerId == request.auth.uid
+        && data.title is string
+        && data.title.size() >= 1
+        && data.title.size() <= 100
+        && data.artist is string
+        && data.artist.size() >= 1
+        && data.artist.size() <= 100
+        && isValidTrigger(data.trigger)
+        && data.status is string
+        && data.status in ['active', 'cured']
+        && isValidCure(data.cureUsed)
+        && data.note is string
+        && data.note.size() <= 240
+        && data.durationMinutes is int
+        && data.durationMinutes >= 0
+        && data.durationMinutes <= 525600
+        && (!('meTooCount' in data) || (data.meTooCount is int && data.meTooCount >= 1 && data.meTooCount <= 1000000))
+        && data.pinnedAt is timestamp
+        && (data.curedAt == null || data.curedAt is timestamp)
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidCommunitySong(data) {
+      return data.authorId is string
+        && isValidId(data.authorId)
+        && data.authorLabel is string
+        && data.authorLabel.size() >= 1
+        && data.authorLabel.size() <= 40
+        && data.title is string
+        && data.title.size() >= 1
+        && data.title.size() <= 100
+        && data.artist is string
+        && data.artist.size() >= 1
+        && data.artist.size() <= 100
+        && isValidTrigger(data.trigger)
+        && data.meTooCount is int
+        && data.meTooCount >= 1
+        && data.meTooCount <= 1000000
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidCommunityVote(data, expectedVoterUid) {
+      return data.voterUid is string
+        && isValidId(data.voterUid)
+        && data.voterUid == expectedVoterUid
+        && data.voterUid == request.auth.uid
+        && data.createdAt is timestamp;
+    }
+
+    // -------------------------------------------------------------------------
+    // 1. User Profiles (PII Isolated - Strictly Owner Only, No List)
+    // -------------------------------------------------------------------------
+    match /users/{userId} {
+      allow get: if isValidId(userId) && isOwner(userId);
+      allow list: if false;
+
+      allow create: if isVerifiedUser()
+        && isValidId(userId)
+        && isOwner(userId)
+        && incoming().keys().hasAll([
+          'uid',
+          'displayName',
+          'email',
+          'photoURL',
+          'puzzleSolved',
+          'puzzleStreak',
+          'bestRhythmScore',
+          'createdAt',
+          'updatedAt'
+        ])
+        && incoming().keys().hasOnly([
+          'uid',
+          'displayName',
+          'email',
+          'photoURL',
+          'puzzleSolved',
+          'puzzleStreak',
+          'bestRhythmScore',
+          'createdAt',
+          'updatedAt'
+        ])
+        && isValidUserProfile(incoming(), userId)
+        && incoming().email == request.auth.token.email
+        && incoming().puzzleSolved == 0
+        && incoming().puzzleStreak == 0
+        && incoming().bestRhythmScore == 0
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+
+      allow update: if isVerifiedUser()
+        && isValidId(userId)
+        && isOwner(userId)
+        && isValidUserProfile(incoming(), userId)
+        && incoming().uid == existing().uid
+        && incoming().email == existing().email
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'displayName',
+            'photoURL',
+            'updatedAt'
+          ])
+          ||
+          (
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'puzzleSolved',
+              'puzzleStreak',
+              'bestRhythmScore',
+              'updatedAt'
+            ])
+            && incoming().puzzleSolved >= existing().puzzleSolved
+            && incoming().puzzleStreak >= existing().puzzleStreak
+            && incoming().bestRhythmScore >= existing().bestRhythmScore
+          )
+        );
+
+      allow delete: if false;
+
+      // -----------------------------------------------------------------------
+      // 2. Personal Stuck Songs & History (Master Gate on Parent User Doc)
+      // -----------------------------------------------------------------------
+      match /stuckSongs/{songId} {
+        allow get: if isValidId(userId) && isValidId(songId) && isOwner(userId);
+        allow list: if isOwner(userId) && resource.data.ownerId == request.auth.uid;
+
+        allow create: if isVerifiedUser()
+          && isValidId(userId)
+          && isValidId(songId)
+          && isOwner(userId)
+          && incoming().keys().hasAll([
+            'ownerId',
+            'title',
+            'artist',
+            'trigger',
+            'status',
+            'cureUsed',
+            'note',
+            'durationMinutes',
+            'meTooCount',
+            'pinnedAt',
+            'curedAt',
+            'updatedAt'
+          ])
+          && incoming().keys().hasOnly([
+            'ownerId',
+            'title',
+            'artist',
+            'trigger',
+            'status',
+            'cureUsed',
+            'note',
+            'durationMinutes',
+            'meTooCount',
+            'pinnedAt',
+            'curedAt',
+            'updatedAt'
+          ])
+          && isValidStuckSong(incoming(), userId)
+          && incoming().status == 'active'
+          && incoming().cureUsed == ''
+          && incoming().durationMinutes == 0
+          && incoming().meTooCount == 1
+          && incoming().curedAt == null
+          && incoming().pinnedAt == request.time
+          && incoming().updatedAt == request.time
+          && exists(/databases/$(database)/documents/users/$(userId));
+
+        allow update: if isVerifiedUser()
+          && isValidId(userId)
+          && isValidId(songId)
+          && isOwner(userId)
+          && isValidStuckSong(incoming(), userId)
+          && incoming().ownerId == existing().ownerId
+          && incoming().pinnedAt == existing().pinnedAt
+          && incoming().updatedAt == request.time
+          && existing().status == 'active'
+          && exists(/databases/$(database)/documents/users/$(userId))
+          && (
+            (
+              incoming().status == 'active'
+              && incoming().curedAt == null
+              && incoming().cureUsed == ''
+              && incoming().diff(existing()).affectedKeys().hasOnly([
+                'title',
+                'artist',
+                'trigger',
+                'note',
+                'updatedAt'
+              ])
+            )
+            ||
+            (
+              incoming().status == 'cured'
+              && incoming().cureUsed != ''
+              && incoming().curedAt == request.time
+              && incoming().diff(existing()).affectedKeys().hasOnly([
+                'status',
+                'cureUsed',
+                'curedAt',
+                'durationMinutes',
+                'updatedAt'
+              ])
+            )
+            ||
+            // Action: Bump personal "Me too!" count by +1
+            (
+              incoming().status == 'active'
+              && incoming().diff(existing()).affectedKeys().hasOnly([
+                'meTooCount',
+                'updatedAt'
+              ])
+              && (
+                (!('meTooCount' in existing()) && incoming().meTooCount == 2)
+                || (('meTooCount' in existing()) && incoming().meTooCount == existing().meTooCount + 1)
+              )
+            )
+          );
+
+        allow delete: if isVerifiedUser()
+          && isValidId(userId)
+          && isValidId(songId)
+          && isOwner(userId);
+      }
+    }
+
+    // -------------------------------------------------------------------------
+    // 3. Community Wall of Stuck Songs (Anonymized, Public Read)
+    // -------------------------------------------------------------------------
+    match /communitySongs/{songId} {
+      allow get: if isValidId(songId) && resource.data.meTooCount >= 1;
+      allow list: if resource.data.meTooCount >= 1;
+
+      allow create: if isVerifiedUser()
+        && isValidId(songId)
+        && incoming().keys().hasAll([
+          'authorId',
+          'authorLabel',
+          'title',
+          'artist',
+          'trigger',
+          'meTooCount',
+          'createdAt',
+          'updatedAt'
+        ])
+        && incoming().keys().hasOnly([
+          'authorId',
+          'authorLabel',
+          'title',
+          'artist',
+          'trigger',
+          'meTooCount',
+          'createdAt',
+          'updatedAt'
+        ])
+        && isValidCommunitySong(incoming())
+        && incoming().authorId == request.auth.uid
+        && incoming().meTooCount == 1
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+
+      allow update: if isVerifiedUser()
+        && isValidId(songId)
+        && isValidCommunitySong(incoming())
+        && incoming().authorId == existing().authorId
+        && incoming().authorLabel == existing().authorLabel
+        && incoming().title == existing().title
+        && incoming().artist == existing().artist
+        && incoming().trigger == existing().trigger
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'meTooCount',
+          'updatedAt'
+        ])
+        && incoming().meTooCount == existing().meTooCount + 1
+        && !exists(/databases/$(database)/documents/communitySongs/$(songId)/votes/$(request.auth.uid))
+        && existsAfter(/databases/$(database)/documents/communitySongs/$(songId)/votes/$(request.auth.uid));
+
+      allow delete: if isVerifiedUser()
+        && isValidId(songId)
+        && existing().authorId == request.auth.uid;
+
+      // -----------------------------------------------------------------------
+      // 4. Community Song Votes (Prevents Duplicate "Me Too" Bumps)
+      // -----------------------------------------------------------------------
+      match /votes/{voterUid} {
+        allow get: if isValidId(songId) && isValidId(voterUid) && isOwner(voterUid);
+        allow list: if isVerifiedUser() && resource.data.voterUid == request.auth.uid;
+
+        allow create: if isVerifiedUser()
+          && isValidId(songId)
+          && isValidId(voterUid)
+          && isOwner(voterUid)
+          && incoming().keys().hasAll(['voterUid', 'createdAt'])
+          && incoming().keys().hasOnly(['voterUid', 'createdAt'])
+          && isValidCommunityVote(incoming(), voterUid)
+          && incoming().createdAt == request.time
+          && exists(/databases/$(database)/documents/communitySongs/$(songId))
+          && getAfter(/databases/$(database)/documents/communitySongs/$(songId)).data.meTooCount
+            == get(/databases/$(database)/documents/communitySongs/$(songId)).data.meTooCount + 1;
+
+        allow update: if false;
+        allow delete: if false;
+      }
+    }
+  }
+}

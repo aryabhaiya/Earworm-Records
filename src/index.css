@@ -1,0 +1,193 @@
+@import "tailwindcss";
+
+@theme {
+  --font-display: "Fraunces", Georgia, serif;
+  --font-sans: "DM Sans", system-ui, sans-serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, monospace;
+}
+
+@layer base {
+  html {
+    scroll-behavior: smooth;
+    background-color: #18110c;
+    color: #f3ead8;
+    font-family: var(--font-sans);
+  }
+
+  body {
+    overflow-x: hidden;
+  }
+
+  button,
+  a {
+    cursor: pointer;
+  }
+}
+
+/* Analog Record-Shop Surface Textures */
+.surface-brick {
+  background-color: #21140d;
+  background-image:
+    radial-gradient(ellipse 75% 55% at 50% 18%, rgba(232, 118, 48, 0.16), transparent 72%),
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='60' viewBox='0 0 120 60'%3E%3Crect width='120' height='60' fill='%23160d08'/%3E%3Crect x='2' y='2' width='56' height='26' rx='1' fill='%232e1d13'/%3E%3Crect x='62' y='2' width='56' height='26' rx='1' fill='%23281910'/%3E%3Crect x='-28' y='32' width='56' height='26' rx='1' fill='%232b1a11'/%3E%3Crect x='32' y='32' width='56' height='26' rx='1' fill='%23322015'/%3E%3Crect x='92' y='32' width='56' height='26' rx='1' fill='%2327180f'/%3E%3C/svg%3E");
+  background-size: 100% 100%, 120px 60px;
+}
+
+.surface-brick-subtle {
+  background-color: #1f130c;
+  background-image:
+    radial-gradient(ellipse 70% 58% at 50% 35%, rgba(232, 114, 48, 0.11), transparent 74%),
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='60' viewBox='0 0 120 60'%3E%3Crect width='120' height='60' fill='%23140c07'/%3E%3Crect x='2' y='2' width='56' height='26' rx='1' fill='%23291910'/%3E%3Crect x='62' y='2' width='56' height='26' rx='1' fill='%2324160e'/%3E%3Crect x='-28' y='32' width='56' height='26' rx='1' fill='%2326180f'/%3E%3Crect x='32' y='32' width='56' height='26' rx='1' fill='%232d1c12'/%3E%3Crect x='92' y='32' width='56' height='26' rx='1' fill='%2323150d'/%3E%3C/svg%3E");
+  background-size: 100% 100%, 120px 60px;
+}
+
+.surface-wood-dark {
+  background-color: #19120d;
+  background-image:
+    repeating-linear-gradient(
+      90deg,
+      rgba(255, 214, 168, 0.018) 0px,
+      rgba(255, 214, 168, 0.018) 2px,
+      transparent 2px,
+      transparent 16px
+    ),
+    radial-gradient(circle at 50% 0%, rgba(212, 145, 72, 0.06), transparent 60%);
+}
+
+.surface-counter {
+  background-color: #221912;
+  background-image:
+    radial-gradient(circle at 18% 12%, rgba(232, 140, 62, 0.07), transparent 55%),
+    repeating-linear-gradient(
+      0deg,
+      rgba(0, 0, 0, 0.08) 0px,
+      rgba(0, 0, 0, 0.08) 1px,
+      transparent 1px,
+      transparent 28px
+    );
+}
+
+.surface-wood-grain {
+  background-color: #462d1b;
+  background-image:
+    linear-gradient(180deg, rgba(255, 218, 175, 0.08), rgba(0, 0, 0, 0.25)),
+    repeating-linear-gradient(
+      90deg,
+      rgba(25, 14, 6, 0.24) 0px,
+      rgba(25, 14, 6, 0.24) 2px,
+      rgba(92, 60, 34, 0.14) 2px,
+      rgba(92, 60, 34, 0.14) 6px,
+      rgba(56, 35, 19, 0.2) 6px,
+      rgba(56, 35, 19, 0.2) 13px
+    );
+}
+
+.surface-kraft {
+  background-color: #c9ae81;
+  background-image:
+    repeating-linear-gradient(
+      0deg,
+      rgba(74, 49, 24, 0.06) 0px,
+      rgba(74, 49, 24, 0.06) 1px,
+      transparent 1px,
+      transparent 4px
+    ),
+    radial-gradient(circle at 30% 20%, rgba(255, 244, 218, 0.25), transparent 65%);
+}
+
+.surface-cork {
+  background-color: #8f6846;
+  background-image:
+    radial-gradient(rgba(48, 30, 14, 0.42) 1.4px, transparent 1.4px),
+    radial-gradient(rgba(225, 184, 134, 0.22) 1px, transparent 1px),
+    linear-gradient(135deg, rgba(255, 219, 172, 0.08), rgba(0, 0, 0, 0.18));
+  background-size: 16px 16px, 24px 24px, 100% 100%;
+  background-position: 0 0, 8px 8px, 0 0;
+}
+
+.surface-checkerboard {
+  background-image:
+    linear-gradient(180deg, #19120d 0%, rgba(25, 18, 13, 0.15) 45%, rgba(25, 18, 13, 0) 100%),
+    conic-gradient(
+      #14100d 90deg,
+      #c8bfae 90deg 180deg,
+      #14100d 180deg 270deg,
+      #c8bfae 270deg
+    );
+  background-size: 100% 100%, 44px 44px;
+}
+
+.neon-stuck-text {
+  color: #fff0d8;
+  text-shadow:
+    0 0 12px rgba(255, 128, 52, 0.92),
+    0 0 28px rgba(235, 92, 32, 0.72),
+    0 0 60px rgba(212, 68, 22, 0.42);
+}
+
+.vinyl-grooves {
+  background:
+    repeating-radial-gradient(
+      circle at center,
+      #161210 0px,
+      #161210 2px,
+      #0c0908 2.5px,
+      #0c0908 4px
+    );
+}
+
+.vinyl-sheen {
+  background: conic-gradient(
+    from 20deg,
+    transparent 0deg,
+    rgba(255, 244, 222, 0.12) 22deg,
+    transparent 48deg,
+    transparent 178deg,
+    rgba(255, 244, 222, 0.1) 202deg,
+    transparent 230deg
+  );
+}
+
+@keyframes vinyl-spin {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.animate-vinyl-spin {
+  animation: vinyl-spin 2.8s linear infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-vinyl-spin {
+    animation: none;
+  }
+}
+
+/* 3D Record Sleeve Flip */
+.perspective-1200 {
+  perspective: 1200px;
+}
+
+.preserve-3d {
+  transform-style: preserve-3d;
+}
+
+.backface-hidden {
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+}
+
+.rotate-y-180 {
+  transform: rotateY(180deg);
+}
+
+/* Masking Tape Strip */
+.masking-tape {
+  background: rgba(232, 221, 189, 0.72);
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.18);
+  backdrop-filter: blur(1px);
+}

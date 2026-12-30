@@ -1,0 +1,6 @@
+{
+  "name": "Earworm Records",
+  "description": "An interactive vintage record shop exploring why songs get stuck in your head, featuring a playable Web Audio turntable, science crate flip-cards, cure toolkit games, and a Firebase-backed Wall of Stuck Songs with personal cure history.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
